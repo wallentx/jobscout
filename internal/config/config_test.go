@@ -503,6 +503,37 @@ func TestDefaultModelForProviderReturnsFirstForCheaperInference(t *testing.T) {
 	}
 }
 
+func TestDefaultLLMProvidersIncludesHopscotch(t *testing.T) {
+	providers := DefaultLLMProviders()
+	cfg, ok := providers["hopscotch"]
+	if !ok {
+		t.Fatal("DefaultLLMProviders() does not contain hopscotch")
+	}
+	if cfg.Model != "z-ai/glm-5.3" {
+		t.Fatalf("DefaultLLMProviders()[hopscotch].Model = %q, want z-ai/glm-5.3", cfg.Model)
+	}
+	if cfg.Endpoint != "https://api.hopscotchlabs.ai/v1" {
+		t.Fatalf("DefaultLLMProviders()[hopscotch].Endpoint = %q, want https://api.hopscotchlabs.ai/v1", cfg.Endpoint)
+	}
+	if cfg.Auth.EnvVar != "HOPSCOTCH_API_KEY" {
+		t.Fatalf("DefaultLLMProviders()[hopscotch].Auth.EnvVar = %q, want HOPSCOTCH_API_KEY", cfg.Auth.EnvVar)
+	}
+}
+
+func TestEnvVarForProviderReturnsHopscotchKey(t *testing.T) {
+	envVar := EnvVarForProvider("hopscotch")
+	if envVar != "HOPSCOTCH_API_KEY" {
+		t.Fatalf("EnvVarForProvider(hopscotch) = %q, want HOPSCOTCH_API_KEY", envVar)
+	}
+}
+
+func TestDefaultModelForProviderReturnsFirstForHopscotch(t *testing.T) {
+	model := DefaultModelForProvider("hopscotch")
+	if model != "z-ai/glm-5.3" {
+		t.Fatalf("DefaultModelForProvider(hopscotch) = %q, want z-ai/glm-5.3", model)
+	}
+}
+
 func TestEvaluateRuntimeCapabilitiesUsesConfiguredRuntimePath(t *testing.T) {
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, "config.yaml")

@@ -195,6 +195,9 @@ func fetchAvailableLLMModelInfos(ctx context.Context, cfg AppConfig) ([]llmModel
 	case "cheaperinference":
 		models, err := fetchCheaperInferenceModels(ctx, &cfg)
 		return modelInfosFromIDs(models), err
+	case "hopscotch":
+		models, err := fetchHopscotchModels(ctx, &cfg)
+		return modelInfosFromIDs(models), err
 	case "ollama":
 		models, err := fetchOllamaModels(ctx, providerCfg)
 		return modelInfosFromIDs(models), err
@@ -808,6 +811,58 @@ func isCheaperInferenceChatModel(modelType string, endpoints []string) bool {
 		return false
 	}
 	return slices.Contains(endpoints, "/v1/chat/completions")
+}
+
+// fetchHopscotchModels reads chat models available to the configured key.
+// Hopscotch ids are pinned provider/model (for example z-ai/glm-5.3).
+func fetchHopscotchModels(ctx context.Context, cfg *AppConfig) ([]string, error) {
+	apiKey, _, err := resolveLLMAuth(cfg)
+	if err != nil {
+		return nil, err
+	}
+	_, providerCfg, ok := effectiveLLMProvider(cfg)
+	if !ok {
+		return nil, fmt.Errorf("no effective llm provider is configured")
+	}
+	endpoint := strings.TrimSpace(providerCfg.Endpoint)
+	if endpoint == "" {
+		endpoint = "https://api.hopscotchlabs.ai/v1"
+	}
+	endpoint = strings.TrimRight(endpoint, "/") + "/models"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+
+	var resp struct {
+		Data []struct {
+			ID       string `json:"id"`
+			Uniblock struct {
+				EndpointFamilies []string `json:"endpoint_families"`
+			} `json:"uniblock"`
+		} `json:"data"`
+	}
+	if err := doModelListRequest(req, &resp); err != nil {
+		return nil, err
+	}
+
+	models := make([]string, 0, len(resp.Data))
+	for _, model := range resp.Data {
+		id := strings.TrimSpace(model.ID)
+		if id == "" || !isHopscotchChatModel(model.Uniblock.EndpointFamilies) {
+			continue
+		}
+		models = appendUniqueString(models, id)
+	}
+	sort.Strings(models)
+	return models, nil
+}
+
+// isHopscotchChatModel keeps models served on /v1/chat/completions, dropping
+// embeddings, image, video and audio models.
+func isHopscotchChatModel(endpointFamilies []string) bool {
+	return slices.Contains(endpointFamilies, "chat_completions")
 }
 
 func modelInfosFromIDs(ids []string) []llmModelInfo {

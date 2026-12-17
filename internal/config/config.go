@@ -165,7 +165,7 @@ func defaultAppConfig() AppConfig {
 	cfg.LLM.JobFiltering = true
 	cfg.LLM.CompanyHealth = true
 	cfg.LLM.FallbackToNonLLM = true
-	cfg.LLM.PreferredOrder = []string{"gemini", "openai", "openrouter", "cheaperinference", "anthropic", "ollama"}
+	cfg.LLM.PreferredOrder = []string{"gemini", "openai", "openrouter", "cheaperinference", "hopscotch", "anthropic", "ollama"}
 	cfg.LLM.Auth.Mode = llmAuthModeEnv
 	cfg.LLM.Auth.EnvVar = envVarForProvider(cfg.LLM.Provider)
 	cfg.LLM.Providers = defaultLLMProviders()
@@ -253,6 +253,21 @@ func defaultLLMProviders() map[string]LLMProviderConfig {
 			Auth: LLMAuthConfig{
 				Mode:   llmAuthModeEnv,
 				EnvVar: "CHEAPERINFERENCE_API_KEY",
+			},
+		},
+		"hopscotch": {
+			Model:    "z-ai/glm-5.3",
+			Endpoint: "https://api.hopscotchlabs.ai/v1",
+			Models: map[string]string{
+				llmTaskJobSearch:      "z-ai/glm-5.3",
+				llmTaskCompanyHealth:  "z-ai/glm-5.3",
+				llmTaskFiltering:      "z-ai/glm-5.3",
+				llmTaskJobIdentity:    "z-ai/glm-5.3",
+				llmTaskResumeCriteria: "z-ai/glm-5.3",
+			},
+			Auth: LLMAuthConfig{
+				Mode:   llmAuthModeEnv,
+				EnvVar: "HOPSCOTCH_API_KEY",
 			},
 		},
 		"ollama": {
