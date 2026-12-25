@@ -165,7 +165,7 @@ func defaultAppConfig() AppConfig {
 	cfg.LLM.JobFiltering = true
 	cfg.LLM.CompanyHealth = true
 	cfg.LLM.FallbackToNonLLM = true
-	cfg.LLM.PreferredOrder = []string{"gemini", "openai", "openrouter", "cheaperinference", "anthropic", "ollama"}
+	cfg.LLM.PreferredOrder = []string{"gemini", "openai", "openrouter", "cheaperinference", "trustedrouter", "anthropic", "ollama"}
 	cfg.LLM.Auth.Mode = llmAuthModeEnv
 	cfg.LLM.Auth.EnvVar = envVarForProvider(cfg.LLM.Provider)
 	cfg.LLM.Providers = defaultLLMProviders()
@@ -253,6 +253,21 @@ func defaultLLMProviders() map[string]LLMProviderConfig {
 			Auth: LLMAuthConfig{
 				Mode:   llmAuthModeEnv,
 				EnvVar: "CHEAPERINFERENCE_API_KEY",
+			},
+		},
+		"trustedrouter": {
+			Model:    "deepseek/deepseek-v4-flash",
+			Endpoint: "https://api.trustedrouter.com/v1",
+			Models: map[string]string{
+				llmTaskJobSearch:      "deepseek/deepseek-v4-flash",
+				llmTaskCompanyHealth:  "deepseek/deepseek-v4-flash",
+				llmTaskFiltering:      "deepseek/deepseek-v4-flash",
+				llmTaskJobIdentity:    "deepseek/deepseek-v4-flash",
+				llmTaskResumeCriteria: "deepseek/deepseek-v4-flash",
+			},
+			Auth: LLMAuthConfig{
+				Mode:   llmAuthModeEnv,
+				EnvVar: "TRUSTEDROUTER_API_KEY",
 			},
 		},
 		"ollama": {

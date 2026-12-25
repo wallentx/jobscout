@@ -25,7 +25,7 @@ Last reviewed: 2026-05-23.
   RTF, PDF with `pdftotext` or `mutool`, and legacy DOC with `antiword` or
   `catdoc`.
 - LLM setup supports Gemini, OpenAI, Anthropic, OpenRouter, Cheaper Inference,
-  and Ollama.
+  TrustedRouter, and Ollama.
 - LLM auth supports environment-variable and command-based auth in setup.
   Literal token mode exists for legacy/config compatibility.
 - Model setup discovers provider models when possible, filters unsupported,

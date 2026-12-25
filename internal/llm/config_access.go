@@ -77,6 +77,8 @@ func envVarForProvider(provider string) string {
 		return "OPENROUTER_API_KEY"
 	case "cheaperinference":
 		return "CHEAPERINFERENCE_API_KEY"
+	case "trustedrouter":
+		return "TRUSTEDROUTER_API_KEY"
 	case "ollama":
 		return ""
 	default:

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/tmc/langchaingo/llms"
 )
 
 func TestIsOpenAITextModelKeepsChatCompatibleModels(t *testing.T) {
@@ -660,5 +662,80 @@ func TestCheaperInferenceModelDiscoveryRequiresCredential(t *testing.T) {
 	}
 	if got := requests.Load(); got != 0 {
 		t.Errorf("requests = %d, want 0 without a credential", got)
+	}
+}
+
+func TestTrustedRouterModelDiscoveryListsChatModels(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" {
+			t.Errorf("request = %s %s, want GET /v1/models", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
+			t.Errorf("Authorization = %q, want Bearer test-token", got)
+		}
+		if got := r.Header.Get("X-Title"); got != "jobscout" {
+			t.Errorf("X-Title = %q, want jobscout", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"data":[
+			{"id":"anthropic/claude-haiku-5.5","architecture":{"output_modalities":["text"]},"trustedrouter":{"supports_chat":true}},
+			{"id":"deepseek/deepseek-v4-flash","architecture":{"output_modalities":["text"]},"trustedrouter":{"supports_chat":true}},
+			{"id":"baai/bge-m3","architecture":{"output_modalities":["text"]},"trustedrouter":{"supports_chat":false}}
+		]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Enabled = true
+	cfg.LLM.Provider = "trustedrouter"
+	cfg.LLM.Auth = LLMAuthConfig{}
+	provider := cfg.LLM.Providers["trustedrouter"]
+	provider.Endpoint = server.URL + "/v1/"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeLiteral, Value: "test-token"}
+	cfg.LLM.Providers["trustedrouter"] = provider
+
+	infos, err := fetchAvailableLLMModelInfos(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("fetchAvailableLLMModelInfos() error = %v", err)
+	}
+	var ids []string
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+	slices.Sort(ids)
+	if want := []string{"anthropic/claude-haiku-5.5", "deepseek/deepseek-v4-flash"}; !slices.Equal(ids, want) {
+		t.Errorf("model IDs = %q, want %q", ids, want)
+	}
+}
+
+func TestInitLLMSendsAppTitleOnlyToTrustedRouter(t *testing.T) {
+	for provider, want := range map[string]string{"trustedrouter": "jobscout", "openrouter": ""} {
+		t.Run(provider, func(t *testing.T) {
+			t.Setenv(envVarForProvider(provider), "test-token")
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				if r.URL.Path != "/v1/chat/completions" {
+					t.Errorf("path = %s, want /v1/chat/completions", r.URL.Path)
+				}
+				if got := r.Header.Get("X-Title"); got != want {
+					t.Errorf("X-Title = %q, want %q", got, want)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
+			}))
+			defer server.Close()
+
+			model, err := initLLM(context.Background(), provider, LLMProviderConfig{Model: "deepseek/deepseek-v4-flash", Endpoint: server.URL + "/v1"})
+			if err != nil {
+				t.Fatalf("initLLM() error = %v", err)
+			}
+			if _, err := llms.GenerateFromSinglePrompt(context.Background(), model, "Hi"); err != nil {
+				t.Fatalf("GenerateFromSinglePrompt() error = %v", err)
+			}
+			if got := requests.Load(); got != 1 {
+				t.Errorf("requests = %d, want 1", got)
+			}
+		})
 	}
 }

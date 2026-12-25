@@ -33,6 +33,8 @@ func ProviderLabel(provider string) string {
 		return "OpenRouter"
 	case "cheaperinference":
 		return "Cheaper Inference"
+	case "trustedrouter":
+		return "TrustedRouter"
 	case "ollama":
 		return "Local"
 	default:

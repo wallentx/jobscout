@@ -527,3 +527,34 @@ func TestEvaluateRuntimeCapabilitiesUsesConfiguredRuntimePath(t *testing.T) {
 		t.Fatal("EvaluateRuntimeCapabilities().SearchProfileReady = false; want true")
 	}
 }
+
+func TestDefaultLLMProvidersIncludesTrustedRouter(t *testing.T) {
+	providers := DefaultLLMProviders()
+	cfg, ok := providers["trustedrouter"]
+	if !ok {
+		t.Fatal("DefaultLLMProviders() does not contain trustedrouter")
+	}
+	if cfg.Model != "deepseek/deepseek-v4-flash" {
+		t.Fatalf("DefaultLLMProviders()[trustedrouter].Model = %q, want deepseek/deepseek-v4-flash", cfg.Model)
+	}
+	if cfg.Endpoint != "https://api.trustedrouter.com/v1" {
+		t.Fatalf("DefaultLLMProviders()[trustedrouter].Endpoint = %q, want https://api.trustedrouter.com/v1", cfg.Endpoint)
+	}
+	if cfg.Auth.EnvVar != "TRUSTEDROUTER_API_KEY" {
+		t.Fatalf("DefaultLLMProviders()[trustedrouter].Auth.EnvVar = %q, want TRUSTEDROUTER_API_KEY", cfg.Auth.EnvVar)
+	}
+}
+
+func TestEnvVarForProviderReturnsTrustedRouterKey(t *testing.T) {
+	envVar := EnvVarForProvider("trustedrouter")
+	if envVar != "TRUSTEDROUTER_API_KEY" {
+		t.Fatalf("EnvVarForProvider(trustedrouter) = %q, want TRUSTEDROUTER_API_KEY", envVar)
+	}
+}
+
+func TestDefaultModelForProviderReturnsFirstForTrustedRouter(t *testing.T) {
+	model := DefaultModelForProvider("trustedrouter")
+	if model != "deepseek/deepseek-v4-flash" {
+		t.Fatalf("DefaultModelForProvider(trustedrouter) = %q, want deepseek/deepseek-v4-flash", model)
+	}
+}

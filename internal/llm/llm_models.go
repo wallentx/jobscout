@@ -195,6 +195,9 @@ func fetchAvailableLLMModelInfos(ctx context.Context, cfg AppConfig) ([]llmModel
 	case "cheaperinference":
 		models, err := fetchCheaperInferenceModels(ctx, &cfg)
 		return modelInfosFromIDs(models), err
+	case "trustedrouter":
+		models, err := fetchTrustedRouterModels(ctx, &cfg)
+		return modelInfosFromIDs(models), err
 	case "ollama":
 		models, err := fetchOllamaModels(ctx, providerCfg)
 		return modelInfosFromIDs(models), err
@@ -808,6 +811,52 @@ func isCheaperInferenceChatModel(modelType string, endpoints []string) bool {
 		return false
 	}
 	return slices.Contains(endpoints, "/v1/chat/completions")
+}
+
+// fetchTrustedRouterModels reads the chat models in the TrustedRouter catalog.
+func fetchTrustedRouterModels(ctx context.Context, cfg *AppConfig) ([]string, error) {
+	apiKey, _, err := resolveLLMAuth(cfg)
+	if err != nil {
+		return nil, err
+	}
+	_, providerCfg, ok := effectiveLLMProvider(cfg)
+	if !ok {
+		return nil, fmt.Errorf("no effective llm provider is configured")
+	}
+	endpoint := strings.TrimSpace(providerCfg.Endpoint)
+	if endpoint == "" {
+		endpoint = "https://api.trustedrouter.com/v1"
+	}
+	endpoint = strings.TrimRight(endpoint, "/") + "/models"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("X-Title", "jobscout")
+
+	var resp struct {
+		Data []struct {
+			ID            string `json:"id"`
+			TrustedRouter struct {
+				SupportsChat bool `json:"supports_chat"`
+			} `json:"trustedrouter"`
+		} `json:"data"`
+	}
+	if err := doModelListRequest(req, &resp); err != nil {
+		return nil, err
+	}
+
+	models := make([]string, 0, len(resp.Data))
+	for _, model := range resp.Data {
+		id := strings.TrimSpace(model.ID)
+		if id == "" || !model.TrustedRouter.SupportsChat {
+			continue
+		}
+		models = appendUniqueString(models, id)
+	}
+	sort.Strings(models)
+	return models, nil
 }
 
 func modelInfosFromIDs(ids []string) []llmModelInfo {

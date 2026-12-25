@@ -15,6 +15,7 @@ Supported provider names:
 - `anthropic`
 - `openrouter`
 - `cheaperinference`
+- `trustedrouter`
 - `ollama`
 
 Hosted providers usually need a provider token. Use an environment variable or
