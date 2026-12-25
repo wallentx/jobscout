@@ -665,6 +665,102 @@ func TestCheaperInferenceModelDiscoveryRequiresCredential(t *testing.T) {
 	}
 }
 
+func TestIsHopscotchChatModelFiltersByEndpointFamily(t *testing.T) {
+	tests := []struct {
+		name     string
+		families []string
+		want     bool
+	}{
+		{name: "chat model", families: []string{"chat_completions"}, want: true},
+		{name: "chat and responses", families: []string{"chat_completions", "responses"}, want: true},
+		{name: "responses only", families: []string{"responses"}, want: false},
+		{name: "embedding model", families: []string{"embeddings"}, want: false},
+		{name: "image model", families: []string{"image_generations"}, want: false},
+		{name: "missing families", families: nil, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isHopscotchChatModel(tt.families); got != tt.want {
+				t.Fatalf("isHopscotchChatModel(%#v) = %t, want %t", tt.families, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHopscotchModelDiscoveryUsesConfiguredAuthentication(t *testing.T) {
+	t.Setenv("HOPSCOTCH_API_KEY", "env-token")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Method != http.MethodGet || r.URL.Path != "/custom/v1/models" {
+			t.Errorf("request = %s %s, want GET /custom/v1/models", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer env-token" {
+			t.Errorf("Authorization = %q, want Bearer env-token", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"data":[
+			{"id":" z-ai/glm-5.3 ","uniblock":{"endpoint_families":["chat_completions"]}},
+			{"id":"google-aistudio/gemini-4-neon","uniblock":{"endpoint_families":["chat_completions","responses"]}},
+			{"id":"google-aistudio/gemini-4-neon","uniblock":{"endpoint_families":["chat_completions"]}},
+			{"id":"openai-main/text-embedding-3-small","uniblock":{"endpoint_families":["embeddings"]}},
+			{"id":"openai-main/responses-only","uniblock":{"endpoint_families":["responses"]}},
+			{"id":"  ","uniblock":{"endpoint_families":["chat_completions"]}}
+		]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Enabled = true
+	cfg.LLM.Provider = "hopscotch"
+	cfg.LLM.Auth = LLMAuthConfig{}
+	provider := cfg.LLM.Providers["hopscotch"]
+	provider.Endpoint = server.URL + "/custom/v1/"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeEnv, EnvVar: "HOPSCOTCH_API_KEY"}
+	cfg.LLM.Providers["hopscotch"] = provider
+
+	infos, err := fetchAvailableLLMModelInfos(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("fetchAvailableLLMModelInfos() error = %v", err)
+	}
+	var ids []string
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+	if want := []string{"google-aistudio/gemini-4-neon", "z-ai/glm-5.3"}; !slices.Equal(ids, want) {
+		t.Errorf("model IDs = %q, want %q", ids, want)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("requests = %d, want 1", got)
+	}
+}
+
+func TestHopscotchModelDiscoveryRequiresCredential(t *testing.T) {
+	t.Setenv("HOPSCOTCH_API_KEY", "")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Enabled = true
+	cfg.LLM.Provider = "hopscotch"
+	cfg.LLM.Auth = LLMAuthConfig{}
+	provider := cfg.LLM.Providers["hopscotch"]
+	provider.Endpoint = server.URL
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeEnv, EnvVar: "HOPSCOTCH_API_KEY"}
+	cfg.LLM.Providers["hopscotch"] = provider
+
+	_, err := fetchAvailableLLMModelInfos(context.Background(), cfg)
+	if err == nil {
+		t.Fatal("fetchAvailableLLMModelInfos() succeeded without a credential")
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("requests = %d, want 0 without a credential", got)
+	}
+}
+
 func TestTrustedRouterModelDiscoveryListsChatModels(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" {

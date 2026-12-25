@@ -46,7 +46,7 @@ func joinOrFallback(items []string, fallback string) string {
 }
 
 func providerOptions() []string {
-	return []string{"gemini", "openai", "anthropic", "openrouter", "cheaperinference", "trustedrouter", "ollama"}
+	return []string{"gemini", "openai", "anthropic", "openrouter", "cheaperinference", "hopscotch", "trustedrouter", "ollama"}
 }
 
 func ProviderOptions() []string {
@@ -63,6 +63,8 @@ func modelOptionsForProvider(provider string) []string {
 		return []string{"deepseek/deepseek-v4-flash"}
 	case "cheaperinference":
 		return []string{"gpt-5.4-mini"}
+	case "hopscotch":
+		return []string{"z-ai/glm-5.3"}
 	case "trustedrouter":
 		return []string{"deepseek/deepseek-v4-flash"}
 	case "ollama":
@@ -98,6 +100,8 @@ func envVarForProvider(provider string) string {
 		return "OPENROUTER_API_KEY"
 	case "cheaperinference":
 		return "CHEAPERINFERENCE_API_KEY"
+	case "hopscotch":
+		return "HOPSCOTCH_API_KEY"
 	case "trustedrouter":
 		return "TRUSTEDROUTER_API_KEY"
 	case "ollama":

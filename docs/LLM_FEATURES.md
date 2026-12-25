@@ -15,6 +15,7 @@ Supported provider names:
 - `anthropic`
 - `openrouter`
 - `cheaperinference`
+- `hopscotch`
 - `trustedrouter`
 - `ollama`
 
