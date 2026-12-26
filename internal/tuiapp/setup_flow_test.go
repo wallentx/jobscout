@@ -191,10 +191,24 @@ func TestProviderOptionsIncludeHopscotch(t *testing.T) {
 	}
 }
 
-func TestProviderOptionsCountIsSeven(t *testing.T) {
+func TestProviderOptionsIncludeTrustedRouter(t *testing.T) {
 	options := config.ProviderOptions()
-	if len(options) != 7 {
-		t.Fatalf("config.ProviderOptions() len = %d, want 7 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, ollama)", len(options))
+	found := false
+	for _, option := range options {
+		if option == "trustedrouter" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("config.ProviderOptions() = %#v, want trustedrouter included", options)
+	}
+}
+
+func TestProviderOptionsCountIsEight(t *testing.T) {
+	options := config.ProviderOptions()
+	if len(options) != 8 {
+		t.Fatalf("config.ProviderOptions() len = %d, want 8 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, ollama)", len(options))
 	}
 }
 

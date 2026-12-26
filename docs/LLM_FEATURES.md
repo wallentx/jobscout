@@ -16,6 +16,7 @@ Supported provider names:
 - `openrouter`
 - `cheaperinference`
 - `hopscotch`
+- `trustedrouter`
 - `ollama`
 
 Hosted providers usually need a provider token. Use an environment variable or
