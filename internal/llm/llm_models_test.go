@@ -804,6 +804,45 @@ func TestTrustedRouterModelDiscoveryListsChatModels(t *testing.T) {
 	}
 }
 
+func TestMartLLMModelDiscoveryListsChatModels(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" {
+			t.Errorf("request = %s %s, want GET /v1/models", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
+			t.Errorf("Authorization = %q, want Bearer test-token", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"data":[
+			{"id":"anthropic/claude-haiku-5.5"},
+			{"id":"deepseek/deepseek-v4-flash"}
+		]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Enabled = true
+	cfg.LLM.Provider = "martllm"
+	cfg.LLM.Auth = LLMAuthConfig{}
+	provider := cfg.LLM.Providers["martllm"]
+	provider.Endpoint = server.URL + "/v1/"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeLiteral, Value: "test-token"}
+	cfg.LLM.Providers["martllm"] = provider
+
+	infos, err := fetchAvailableLLMModelInfos(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("fetchAvailableLLMModelInfos() error = %v", err)
+	}
+	var ids []string
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+	slices.Sort(ids)
+	if want := []string{"anthropic/claude-haiku-5.5", "deepseek/deepseek-v4-flash"}; !slices.Equal(ids, want) {
+		t.Errorf("model IDs = %q, want %q", ids, want)
+	}
+}
+
 func TestInitLLMSendsAppTitleOnlyToTrustedRouter(t *testing.T) {
 	for provider, want := range map[string]string{"trustedrouter": "jobscout", "openrouter": ""} {
 		t.Run(provider, func(t *testing.T) {
