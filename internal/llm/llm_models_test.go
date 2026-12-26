@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -840,6 +841,53 @@ func TestMartLLMModelDiscoveryListsChatModels(t *testing.T) {
 	slices.Sort(ids)
 	if want := []string{"anthropic/claude-haiku-5.5", "deepseek/deepseek-v4-flash"}; !slices.Equal(ids, want) {
 		t.Errorf("model IDs = %q, want %q", ids, want)
+	}
+}
+
+func TestMartLLMChatRequestUsesConfiguredEndpointTokenAndModel(t *testing.T) {
+	var gotAuth string
+	var gotPath string
+	var gotModel string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		var body struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		gotModel = body.Model
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Enabled = true
+	cfg.LLM.Provider = "martllm"
+	cfg.LLM.Auth = LLMAuthConfig{}
+	provider := cfg.LLM.Providers["martllm"]
+	provider.Model = "deepseek/deepseek-v4-flash"
+	provider.Endpoint = server.URL + "/v1"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeLiteral, Value: "test-token"}
+	cfg.LLM.Providers["martllm"] = provider
+
+	model, cleanup, err := InitConfiguredLLMForTask(context.Background(), &cfg, llmTaskFiltering)
+	if err != nil {
+		t.Fatalf("InitConfiguredLLMForTask() error = %v", err)
+	}
+	defer cleanup()
+
+	if _, err := llms.GenerateFromSinglePrompt(context.Background(), model, "Hi"); err != nil {
+		t.Fatalf("GenerateFromSinglePrompt() error = %v", err)
+	}
+	if gotPath != "/v1/chat/completions" {
+		t.Errorf("path = %q, want /v1/chat/completions", gotPath)
+	}
+	if gotAuth != "Bearer test-token" {
+		t.Errorf("Authorization = %q, want Bearer test-token", gotAuth)
+	}
+	if gotModel != "deepseek/deepseek-v4-flash" {
+		t.Errorf("model = %q, want deepseek/deepseek-v4-flash", gotModel)
 	}
 }
 
