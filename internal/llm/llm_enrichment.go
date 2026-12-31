@@ -223,6 +223,8 @@ func initLLM(ctx context.Context, provider string, providerCfg LLMProviderConfig
 		opts := []openai.Option{
 			openai.WithToken(apiKey),
 			openai.WithBaseURL("https://api.aiapi.network/v1"),
+			// Without this, langchaingo sends the OPENAI_ORGANIZATION of an OpenAI account.
+			openai.WithOrganization(""),
 		}
 		if endpoint := strings.TrimSpace(providerCfg.Endpoint); endpoint != "" {
 			opts = append(opts, openai.WithBaseURL(endpoint))

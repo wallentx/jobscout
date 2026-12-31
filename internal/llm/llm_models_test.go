@@ -878,6 +878,8 @@ func TestAIAPINetworkModelDiscoveryListsTextModels(t *testing.T) {
 
 func TestInitLLMSendsChatRequestToAIAPINetwork(t *testing.T) {
 	t.Setenv("CUSTOM_AIAPI_KEY", "test-token")
+	t.Setenv("OPENAI_API_KEY", "other-token")
+	t.Setenv("OPENAI_ORGANIZATION", "org-other")
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
@@ -886,6 +888,9 @@ func TestInitLLMSendsChatRequestToAIAPINetwork(t *testing.T) {
 		}
 		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
 			t.Errorf("Authorization = %q, want Bearer test-token", got)
+		}
+		if got := r.Header.Get("OpenAI-Organization"); got != "" {
+			t.Errorf("OpenAI-Organization = %q, want no header", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
