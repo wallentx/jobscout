@@ -215,6 +215,25 @@ func initLLM(ctx context.Context, provider string, providerCfg LLMProviderConfig
 		}
 		model, err := openai.New(opts...)
 		return capLLMMaxTokens(model, provider, providerCfg), err
+	case "aiapi-network":
+		apiKey := os.Getenv("AIAPI_NETWORK_API_KEY")
+		if apiKey == "" {
+			return nil, fmt.Errorf("AIAPI_NETWORK_API_KEY environment variable is not set")
+		}
+		opts := []openai.Option{
+			openai.WithToken(apiKey),
+			openai.WithBaseURL("https://api.aiapi.network/v1"),
+			// Without this, langchaingo sends the OPENAI_ORGANIZATION of an OpenAI account.
+			openai.WithOrganization(""),
+		}
+		if endpoint := strings.TrimSpace(providerCfg.Endpoint); endpoint != "" {
+			opts = append(opts, openai.WithBaseURL(endpoint))
+		}
+		if modelName != "" {
+			opts = append(opts, openai.WithModel(modelName))
+		}
+		model, err := openai.New(opts...)
+		return capLLMMaxTokens(model, provider, providerCfg), err
 	case "ollama":
 		opts := []ollama.Option{}
 		if modelName != "" {
@@ -226,7 +245,7 @@ func initLLM(ctx context.Context, provider string, providerCfg LLMProviderConfig
 		model, err := ollama.New(opts...)
 		return capLLMMaxTokens(model, provider, providerCfg), err
 	default:
-		return nil, fmt.Errorf("unsupported LLM provider: %s. Supported providers: openai, anthropic, gemini, openrouter, cheaperinference, hopscotch, trustedrouter, ollama", provider)
+		return nil, fmt.Errorf("unsupported LLM provider: %s. Supported providers: openai, anthropic, gemini, openrouter, cheaperinference, hopscotch, trustedrouter, aiapi-network, ollama", provider)
 	}
 }
 

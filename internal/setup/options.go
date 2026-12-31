@@ -37,6 +37,8 @@ func ProviderLabel(provider string) string {
 		return "Hopscotch"
 	case "trustedrouter":
 		return "TrustedRouter"
+	case "aiapi-network":
+		return "AI API (aiapi.network)"
 	case "ollama":
 		return "Local"
 	default:

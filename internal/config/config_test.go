@@ -589,3 +589,49 @@ func TestDefaultModelForProviderReturnsFirstForTrustedRouter(t *testing.T) {
 		t.Fatalf("DefaultModelForProvider(trustedrouter) = %q, want deepseek/deepseek-v4-flash", model)
 	}
 }
+
+func TestDefaultLLMProvidersIncludesAIAPINetwork(t *testing.T) {
+	providers := DefaultLLMProviders()
+	cfg, ok := providers["aiapi-network"]
+	if !ok {
+		t.Fatal("DefaultLLMProviders() does not contain aiapi-network")
+	}
+	if cfg.Model != "deepseek-v4.1-flash" {
+		t.Fatalf("DefaultLLMProviders()[aiapi-network].Model = %q, want deepseek-v4.1-flash", cfg.Model)
+	}
+	if cfg.Endpoint != "https://api.aiapi.network/v1" {
+		t.Fatalf("DefaultLLMProviders()[aiapi-network].Endpoint = %q, want https://api.aiapi.network/v1", cfg.Endpoint)
+	}
+	if cfg.Auth.EnvVar != "AIAPI_NETWORK_API_KEY" {
+		t.Fatalf("DefaultLLMProviders()[aiapi-network].Auth.EnvVar = %q, want AIAPI_NETWORK_API_KEY", cfg.Auth.EnvVar)
+	}
+}
+
+func TestEnvVarForProviderReturnsAIAPINetworkKey(t *testing.T) {
+	envVar := EnvVarForProvider("aiapi-network")
+	if envVar != "AIAPI_NETWORK_API_KEY" {
+		t.Fatalf("EnvVarForProvider(aiapi-network) = %q, want AIAPI_NETWORK_API_KEY", envVar)
+	}
+}
+
+func TestNormalizeLLMConfigKeepsOpenAIKeyInAIAPIKeyVariable(t *testing.T) {
+	cfg := defaultAppConfig()
+	cfg.LLM.Provider = "openai"
+	cfg.LLM.Auth = LLMAuthConfig{
+		Mode:   llmAuthModeEnv,
+		EnvVar: "AI_API_KEY",
+	}
+
+	normalizeLLMConfig(&cfg)
+
+	if got := cfg.LLM.Auth.EnvVar; got != "AI_API_KEY" {
+		t.Fatalf("normalizeLLMConfig(...).LLM.Auth.EnvVar = %q, want AI_API_KEY", got)
+	}
+}
+
+func TestDefaultModelForProviderReturnsFirstForAIAPINetwork(t *testing.T) {
+	model := DefaultModelForProvider("aiapi-network")
+	if model != "deepseek-v4.1-flash" {
+		t.Fatalf("DefaultModelForProvider(aiapi-network) = %q, want deepseek-v4.1-flash", model)
+	}
+}

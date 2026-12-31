@@ -165,7 +165,7 @@ func defaultAppConfig() AppConfig {
 	cfg.LLM.JobFiltering = true
 	cfg.LLM.CompanyHealth = true
 	cfg.LLM.FallbackToNonLLM = true
-	cfg.LLM.PreferredOrder = []string{"gemini", "openai", "openrouter", "cheaperinference", "hopscotch", "trustedrouter", "anthropic", "ollama"}
+	cfg.LLM.PreferredOrder = []string{"gemini", "openai", "openrouter", "cheaperinference", "hopscotch", "trustedrouter", "aiapi-network", "anthropic", "ollama"}
 	cfg.LLM.Auth.Mode = llmAuthModeEnv
 	cfg.LLM.Auth.EnvVar = envVarForProvider(cfg.LLM.Provider)
 	cfg.LLM.Providers = defaultLLMProviders()
@@ -283,6 +283,21 @@ func defaultLLMProviders() map[string]LLMProviderConfig {
 			Auth: LLMAuthConfig{
 				Mode:   llmAuthModeEnv,
 				EnvVar: "TRUSTEDROUTER_API_KEY",
+			},
+		},
+		"aiapi-network": {
+			Model:    "deepseek-v4.1-flash",
+			Endpoint: "https://api.aiapi.network/v1",
+			Models: map[string]string{
+				llmTaskJobSearch:      "deepseek-v4.1-flash",
+				llmTaskCompanyHealth:  "deepseek-v4.1-flash",
+				llmTaskFiltering:      "deepseek-v4.1-flash",
+				llmTaskJobIdentity:    "deepseek-v4.1-flash",
+				llmTaskResumeCriteria: "deepseek-v4.1-flash",
+			},
+			Auth: LLMAuthConfig{
+				Mode:   llmAuthModeEnv,
+				EnvVar: "AIAPI_NETWORK_API_KEY",
 			},
 		},
 		"ollama": {

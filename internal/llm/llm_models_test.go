@@ -835,3 +835,84 @@ func TestInitLLMSendsAppTitleOnlyToTrustedRouter(t *testing.T) {
 		})
 	}
 }
+
+func TestAIAPINetworkModelDiscoveryListsTextModels(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" {
+			t.Errorf("request = %s %s, want GET /v1/models", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
+			t.Errorf("Authorization = %q, want Bearer test-token", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"object":"list","data":[
+			{"id":"glm-5.3-flash","object":"model","type":"text"},
+			{"id":"deepseek-v4.1-flash","object":"model","type":"text"},
+			{"id":"text-embedding-3-small","object":"model","type":"embeddings"}
+		]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Enabled = true
+	cfg.LLM.Provider = "aiapi-network"
+	cfg.LLM.Auth = LLMAuthConfig{}
+	provider := cfg.LLM.Providers["aiapi-network"]
+	provider.Endpoint = server.URL + "/v1/"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeLiteral, Value: "test-token"}
+	cfg.LLM.Providers["aiapi-network"] = provider
+
+	infos, err := fetchAvailableLLMModelInfos(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("fetchAvailableLLMModelInfos() error = %v", err)
+	}
+	var ids []string
+	for _, info := range infos {
+		ids = append(ids, info.ID)
+	}
+	slices.Sort(ids)
+	if want := []string{"deepseek-v4.1-flash", "glm-5.3-flash"}; !slices.Equal(ids, want) {
+		t.Errorf("model IDs = %q, want %q", ids, want)
+	}
+}
+
+func TestInitLLMSendsChatRequestToAIAPINetwork(t *testing.T) {
+	t.Setenv("CUSTOM_AIAPI_KEY", "test-token")
+	t.Setenv("OPENAI_API_KEY", "other-token")
+	t.Setenv("OPENAI_ORGANIZATION", "org-other")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("path = %s, want /v1/chat/completions", r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
+			t.Errorf("Authorization = %q, want Bearer test-token", got)
+		}
+		if got := r.Header.Get("OpenAI-Organization"); got != "" {
+			t.Errorf("OpenAI-Organization = %q, want no header", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Provider = "aiapi-network"
+	provider := cfg.LLM.Providers["aiapi-network"]
+	provider.Endpoint = server.URL + "/v1"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeEnv, EnvVar: "CUSTOM_AIAPI_KEY"}
+	cfg.LLM.Providers["aiapi-network"] = provider
+
+	model, cleanup, err := InitConfiguredLLMForTask(context.Background(), &cfg, llmTaskFiltering)
+	if err != nil {
+		t.Fatalf("InitConfiguredLLMForTask() error = %v", err)
+	}
+	defer cleanup()
+	if _, err := llms.GenerateFromSinglePrompt(context.Background(), model, "Hi"); err != nil {
+		t.Fatalf("GenerateFromSinglePrompt() error = %v", err)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("requests = %d, want 1", got)
+	}
+}

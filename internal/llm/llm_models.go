@@ -201,6 +201,9 @@ func fetchAvailableLLMModelInfos(ctx context.Context, cfg AppConfig) ([]llmModel
 	case "trustedrouter":
 		models, err := fetchTrustedRouterModels(ctx, &cfg)
 		return modelInfosFromIDs(models), err
+	case "aiapi-network":
+		models, err := fetchAIAPINetworkModels(ctx, &cfg)
+		return modelInfosFromIDs(models), err
 	case "ollama":
 		models, err := fetchOllamaModels(ctx, providerCfg)
 		return modelInfosFromIDs(models), err
@@ -906,6 +909,49 @@ func fetchTrustedRouterModels(ctx context.Context, cfg *AppConfig) ([]string, er
 	for _, model := range resp.Data {
 		id := strings.TrimSpace(model.ID)
 		if id == "" || !model.TrustedRouter.SupportsChat {
+			continue
+		}
+		models = appendUniqueString(models, id)
+	}
+	sort.Strings(models)
+	return models, nil
+}
+
+// fetchAIAPINetworkModels reads the text models in the AI API (aiapi.network) catalog.
+func fetchAIAPINetworkModels(ctx context.Context, cfg *AppConfig) ([]string, error) {
+	apiKey, _, err := resolveLLMAuth(cfg)
+	if err != nil {
+		return nil, err
+	}
+	_, providerCfg, ok := effectiveLLMProvider(cfg)
+	if !ok {
+		return nil, fmt.Errorf("no effective llm provider is configured")
+	}
+	endpoint := strings.TrimSpace(providerCfg.Endpoint)
+	if endpoint == "" {
+		endpoint = "https://api.aiapi.network/v1"
+	}
+	endpoint = strings.TrimRight(endpoint, "/") + "/models"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+
+	var resp struct {
+		Data []struct {
+			ID        string `json:"id"`
+			ModelType string `json:"type"`
+		} `json:"data"`
+	}
+	if err := doModelListRequest(req, &resp); err != nil {
+		return nil, err
+	}
+
+	models := make([]string, 0, len(resp.Data))
+	for _, model := range resp.Data {
+		id := strings.TrimSpace(model.ID)
+		if id == "" || !strings.EqualFold(strings.TrimSpace(model.ModelType), "text") {
 			continue
 		}
 		models = appendUniqueString(models, id)
