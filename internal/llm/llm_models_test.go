@@ -877,7 +877,7 @@ func TestAIAPINetworkModelDiscoveryListsTextModels(t *testing.T) {
 }
 
 func TestInitLLMSendsChatRequestToAIAPINetwork(t *testing.T) {
-	t.Setenv("AI_API_KEY", "test-token")
+	t.Setenv("CUSTOM_AIAPI_KEY", "test-token")
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
@@ -892,10 +892,18 @@ func TestInitLLMSendsChatRequestToAIAPINetwork(t *testing.T) {
 	}))
 	defer server.Close()
 
-	model, err := initLLM(context.Background(), "aiapi-network", LLMProviderConfig{Model: "deepseek-v4.1-flash", Endpoint: server.URL + "/v1"})
+	cfg := defaultAppConfig()
+	cfg.LLM.Provider = "aiapi-network"
+	provider := cfg.LLM.Providers["aiapi-network"]
+	provider.Endpoint = server.URL + "/v1"
+	provider.Auth = LLMAuthConfig{Mode: llmAuthModeEnv, EnvVar: "CUSTOM_AIAPI_KEY"}
+	cfg.LLM.Providers["aiapi-network"] = provider
+
+	model, cleanup, err := InitConfiguredLLMForTask(context.Background(), &cfg, llmTaskFiltering)
 	if err != nil {
-		t.Fatalf("initLLM() error = %v", err)
+		t.Fatalf("InitConfiguredLLMForTask() error = %v", err)
 	}
+	defer cleanup()
 	if _, err := llms.GenerateFromSinglePrompt(context.Background(), model, "Hi"); err != nil {
 		t.Fatalf("GenerateFromSinglePrompt() error = %v", err)
 	}

@@ -297,7 +297,7 @@ func defaultLLMProviders() map[string]LLMProviderConfig {
 			},
 			Auth: LLMAuthConfig{
 				Mode:   llmAuthModeEnv,
-				EnvVar: "AI_API_KEY",
+				EnvVar: "AIAPI_NETWORK_API_KEY",
 			},
 		},
 		"ollama": {

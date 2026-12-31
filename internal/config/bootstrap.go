@@ -107,7 +107,7 @@ func envVarForProvider(provider string) string {
 	case "trustedrouter":
 		return "TRUSTEDROUTER_API_KEY"
 	case "aiapi-network":
-		return "AI_API_KEY"
+		return "AIAPI_NETWORK_API_KEY"
 	case "ollama":
 		return ""
 	default:

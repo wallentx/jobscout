@@ -216,9 +216,9 @@ func initLLM(ctx context.Context, provider string, providerCfg LLMProviderConfig
 		model, err := openai.New(opts...)
 		return capLLMMaxTokens(model, provider, providerCfg), err
 	case "aiapi-network":
-		apiKey := os.Getenv("AI_API_KEY")
+		apiKey := os.Getenv("AIAPI_NETWORK_API_KEY")
 		if apiKey == "" {
-			return nil, fmt.Errorf("AI_API_KEY environment variable is not set")
+			return nil, fmt.Errorf("AIAPI_NETWORK_API_KEY environment variable is not set")
 		}
 		opts := []openai.Option{
 			openai.WithToken(apiKey),
