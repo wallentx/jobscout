@@ -81,6 +81,8 @@ func envVarForProvider(provider string) string {
 		return "HOPSCOTCH_API_KEY"
 	case "trustedrouter":
 		return "TRUSTEDROUTER_API_KEY"
+	case "aiapi-network":
+		return "AI_API_KEY"
 	case "ollama":
 		return ""
 	default:

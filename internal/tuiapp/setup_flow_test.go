@@ -205,10 +205,24 @@ func TestProviderOptionsIncludeTrustedRouter(t *testing.T) {
 	}
 }
 
-func TestProviderOptionsCountIsEight(t *testing.T) {
+func TestProviderOptionsIncludeAIAPINetwork(t *testing.T) {
 	options := config.ProviderOptions()
-	if len(options) != 8 {
-		t.Fatalf("config.ProviderOptions() len = %d, want 8 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, ollama)", len(options))
+	found := false
+	for _, option := range options {
+		if option == "aiapi-network" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("config.ProviderOptions() = %#v, want aiapi-network included", options)
+	}
+}
+
+func TestProviderOptionsCountIsNine(t *testing.T) {
+	options := config.ProviderOptions()
+	if len(options) != 9 {
+		t.Fatalf("config.ProviderOptions() len = %d, want 9 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, aiapi-network, ollama)", len(options))
 	}
 }
 
