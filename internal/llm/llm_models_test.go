@@ -815,7 +815,7 @@ func TestMartLLMModelDiscoveryListsChatModels(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, `{"data":[
-			{"id":"anthropic/claude-haiku-5.5"},
+			{"id":"google/gemini-3-flash-preview"},
 			{"id":"deepseek/deepseek-v4-flash"}
 		]}`)
 	}))
@@ -839,7 +839,7 @@ func TestMartLLMModelDiscoveryListsChatModels(t *testing.T) {
 		ids = append(ids, info.ID)
 	}
 	slices.Sort(ids)
-	if want := []string{"anthropic/claude-haiku-5.5", "deepseek/deepseek-v4-flash"}; !slices.Equal(ids, want) {
+	if want := []string{"deepseek/deepseek-v4-flash", "google/gemini-3-flash-preview"}; !slices.Equal(ids, want) {
 		t.Errorf("model IDs = %q, want %q", ids, want)
 	}
 }
