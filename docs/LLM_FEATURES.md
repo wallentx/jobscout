@@ -17,6 +17,7 @@ Supported provider names:
 - `cheaperinference`
 - `hopscotch`
 - `trustedrouter`
+- `martllm`
 - `ollama`
 
 Hosted providers usually need a provider token. Use an environment variable or

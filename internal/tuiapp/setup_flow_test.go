@@ -205,10 +205,24 @@ func TestProviderOptionsIncludeTrustedRouter(t *testing.T) {
 	}
 }
 
-func TestProviderOptionsCountIsEight(t *testing.T) {
+func TestProviderOptionsIncludeMartLLM(t *testing.T) {
 	options := config.ProviderOptions()
-	if len(options) != 8 {
-		t.Fatalf("config.ProviderOptions() len = %d, want 8 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, ollama)", len(options))
+	found := false
+	for _, option := range options {
+		if option == "martllm" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("config.ProviderOptions() = %#v, want martllm included", options)
+	}
+}
+
+func TestProviderOptionsCountIsNine(t *testing.T) {
+	options := config.ProviderOptions()
+	if len(options) != 9 {
+		t.Fatalf("config.ProviderOptions() len = %d, want 9 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, martllm, ollama)", len(options))
 	}
 }
 

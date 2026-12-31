@@ -37,6 +37,8 @@ func ProviderLabel(provider string) string {
 		return "Hopscotch"
 	case "trustedrouter":
 		return "TrustedRouter"
+	case "martllm":
+		return "MartLLM"
 	case "ollama":
 		return "Local"
 	default:

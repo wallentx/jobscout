@@ -6,7 +6,7 @@ import (
 )
 
 func defaultLLMPreferredOrder() []string {
-	return []string{"gemini", "openai", "openrouter", "cheaperinference", "hopscotch", "trustedrouter", "anthropic", "ollama"}
+	return []string{"gemini", "openai", "openrouter", "cheaperinference", "hopscotch", "trustedrouter", "martllm", "anthropic", "ollama"}
 }
 
 func llmAuthConfigDefined(auth LLMAuthConfig) bool {

@@ -576,6 +576,37 @@ func TestDefaultLLMProvidersIncludesTrustedRouter(t *testing.T) {
 	}
 }
 
+func TestDefaultLLMProvidersIncludesMartLLM(t *testing.T) {
+	providers := DefaultLLMProviders()
+	cfg, ok := providers["martllm"]
+	if !ok {
+		t.Fatal("DefaultLLMProviders() does not contain martllm")
+	}
+	if cfg.Model != "deepseek/deepseek-v4-flash" {
+		t.Fatalf("DefaultLLMProviders()[martllm].Model = %q, want deepseek/deepseek-v4-flash", cfg.Model)
+	}
+	if cfg.Endpoint != "https://api.martllm.com/v1" {
+		t.Fatalf("DefaultLLMProviders()[martllm].Endpoint = %q, want https://api.martllm.com/v1", cfg.Endpoint)
+	}
+	if cfg.Auth.EnvVar != "MARTLLM_API_KEY" {
+		t.Fatalf("DefaultLLMProviders()[martllm].Auth.EnvVar = %q, want MARTLLM_API_KEY", cfg.Auth.EnvVar)
+	}
+}
+
+func TestEnvVarForProviderReturnsMartLLMKey(t *testing.T) {
+	envVar := EnvVarForProvider("martllm")
+	if envVar != "MARTLLM_API_KEY" {
+		t.Fatalf("EnvVarForProvider(martllm) = %q, want MARTLLM_API_KEY", envVar)
+	}
+}
+
+func TestDefaultModelForProviderReturnsFirstForMartLLM(t *testing.T) {
+	model := DefaultModelForProvider("martllm")
+	if model != "deepseek/deepseek-v4-flash" {
+		t.Fatalf("DefaultModelForProvider(martllm) = %q, want deepseek/deepseek-v4-flash", model)
+	}
+}
+
 func TestEnvVarForProviderReturnsTrustedRouterKey(t *testing.T) {
 	envVar := EnvVarForProvider("trustedrouter")
 	if envVar != "TRUSTEDROUTER_API_KEY" {
