@@ -135,6 +135,10 @@ func normalizeLLMConfig(cfg *AppConfig) {
 }
 
 func shouldApplyLegacyTopLevelAuth(provider string, providerCfg LLMProviderConfig, legacyAuth LLMAuthConfig) bool {
+	// Infron has no legacy credentials. Switching providers must not reuse another key.
+	if strings.EqualFold(provider, "infron") {
+		return false
+	}
 	if !llmAuthConfigDefined(legacyAuth) {
 		return false
 	}

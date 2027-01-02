@@ -201,6 +201,8 @@ func fetchAvailableLLMModelInfos(ctx context.Context, cfg AppConfig) ([]llmModel
 	case "trustedrouter":
 		models, err := fetchTrustedRouterModels(ctx, &cfg)
 		return modelInfosFromIDs(models), err
+	case "infron":
+		return fetchInfronModelInfos(ctx, providerCfg)
 	case "ollama":
 		models, err := fetchOllamaModels(ctx, providerCfg)
 		return modelInfosFromIDs(models), err
@@ -912,6 +914,46 @@ func fetchTrustedRouterModels(ctx context.Context, cfg *AppConfig) ([]string, er
 	}
 	sort.Strings(models)
 	return models, nil
+}
+
+func infronBaseURL(cfg LLMProviderConfig) string {
+	if endpoint := strings.TrimRight(strings.TrimSpace(cfg.Endpoint), "/"); endpoint != "" {
+		return endpoint
+	}
+	return defaultLLMProviders()["infron"].Endpoint
+}
+
+// Infron's public catalog includes media models and Responses-only endpoints.
+func fetchInfronModelInfos(ctx context.Context, cfg LLMProviderConfig) ([]llmModelInfo, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, infronBaseURL(cfg)+"/models", nil)
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		Data []struct {
+			ID          string   `json:"id"`
+			Category    string   `json:"category_type"`
+			Inputs      []string `json:"input_modalities"`
+			Outputs     []string `json:"output_modalities"`
+			Endpoints   []string `json:"supported_endpoint_types"`
+			Deprecated  bool     `json:"deprecated"`
+			DisplayOnly bool     `json:"is_display_only"`
+		} `json:"data"`
+	}
+	if err := doModelListRequest(req, &resp); err != nil {
+		return nil, err
+	}
+
+	var infos []llmModelInfo
+	for _, m := range resp.Data {
+		if m.Category != "LLM" || m.Deprecated || m.DisplayOnly || !slices.Contains(m.Endpoints, "openai") {
+			continue
+		}
+		if slices.Contains(m.Inputs, "text") && slices.Contains(m.Outputs, "text") {
+			infos = append(infos, llmModelInfo{ID: m.ID})
+		}
+	}
+	return infos, nil
 }
 
 func modelInfosFromIDs(ids []string) []llmModelInfo {

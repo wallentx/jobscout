@@ -589,3 +589,19 @@ func TestDefaultModelForProviderReturnsFirstForTrustedRouter(t *testing.T) {
 		t.Fatalf("DefaultModelForProvider(trustedrouter) = %q, want deepseek/deepseek-v4-flash", model)
 	}
 }
+
+func TestInfronDefaults(t *testing.T) {
+	cfg := DefaultAppConfig()
+	cfg.LLM.Provider = "infron"
+	NormalizeLLMConfig(&cfg)
+	provider := cfg.LLM.Providers["infron"]
+	if provider.Endpoint != "https://llm.onerouter.pro/v1" || provider.Model != "deepseek/deepseek-v4-flash" {
+		t.Fatalf("unexpected Infron endpoint or model: %q %q", provider.Endpoint, provider.Model)
+	}
+	if DefaultModelForProvider("infron") != provider.Model || EnvVarForProvider("infron") != "INFRON_API_KEY" {
+		t.Fatal("Infron setup defaults do not match the provider")
+	}
+	if cfg.LLM.Auth.EnvVar != "INFRON_API_KEY" || cfg.LLM.Auth.Mode != llmAuthModeEnv {
+		t.Fatal("switching to Infron should select its own environment variable")
+	}
+}

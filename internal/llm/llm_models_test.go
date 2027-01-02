@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -833,5 +834,91 @@ func TestInitLLMSendsAppTitleOnlyToTrustedRouter(t *testing.T) {
 				t.Errorf("requests = %d, want 1", got)
 			}
 		})
+	}
+}
+
+func TestInfronModelDiscovery(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "" {
+			t.Error("expected a public GET /v1/models without credentials")
+		}
+		_, _ = fmt.Fprint(w, `{"data":[
+			{"id":"z/model","category_type":"LLM","input_modalities":["text","image"],"output_modalities":["text"],"supported_endpoint_types":["openai"]},
+			{"id":"a/model","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["gemini","openai"]},
+			{"id":" z/model ","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["openai"]},
+			{"id":"image","category_type":"LLM","input_modalities":["text"],"output_modalities":["image"],"supported_endpoint_types":["openai"]},
+			{"id":"responses","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["openai-response"]},
+			{"id":"old","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["openai"],"deprecated":true},
+			{"id":"preview","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["openai"],"is_display_only":true}
+		]}`)
+	}))
+	defer server.Close()
+	cfg := defaultAppConfig()
+	cfg.LLM.Provider = "infron"
+	provider := cfg.LLM.Providers["infron"]
+	provider.Endpoint = server.URL + "/v1/"
+	cfg.LLM.Providers["infron"] = provider
+
+	models, err := FetchAvailableLLMModels(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := models.IDs(); !slices.Equal(got, []string{"z/model", "a/model"}) {
+		t.Errorf("unexpected models %v", got)
+	}
+}
+
+func TestInfronTaskChat(t *testing.T) {
+	t.Setenv("INFRON_API_KEY", "fixture")
+	t.Setenv("OPENAI_API_KEY", "other")
+	t.Setenv("OPENAI_ORGANIZATION", "other")
+	t.Setenv("GEMINI_API_KEY", "other")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("unexpected path %s %s", r.Method, r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "Bearer fixture" || r.Header.Get("OpenAI-Organization") != "" {
+			t.Error("expected only the Infron credential")
+		}
+		var body struct {
+			Model string `json:"model"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Model != "qwen/qwen3.6-plus" {
+			t.Errorf("unexpected model %q, error %v", body.Model, err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	cfg := defaultAppConfig()
+	cfg.LLM.Provider = "infron"
+	provider := cfg.LLM.Providers["infron"]
+	provider.Endpoint = server.URL + "/v1/"
+	provider.Models = map[string]string{llmTaskFiltering: "qwen/qwen3.6-plus"}
+	cfg.LLM.Providers["infron"] = provider
+	model, cleanup, err := InitConfiguredLLMForTask(t.Context(), &cfg, llmTaskFiltering)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	got, err := llms.GenerateFromSinglePrompt(t.Context(), model, "Hi")
+	if err != nil || got != "OK" {
+		t.Fatalf("got %q, error %v", got, err)
+	}
+}
+
+func TestInfronRequiresItsOwnKey(t *testing.T) {
+	t.Setenv("INFRON_API_KEY", "")
+	t.Setenv("GEMINI_API_KEY", "other")
+	t.Setenv("OPENAI_API_KEY", "other")
+	cfg := defaultAppConfig()
+	cfg.LLM.Provider = "infron"
+	_, cleanup, err := InitConfiguredLLM(t.Context(), &cfg)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	if err == nil || !strings.Contains(err.Error(), "INFRON_API_KEY") {
+		t.Fatalf("expected missing Infron key, got %v", err)
 	}
 }
