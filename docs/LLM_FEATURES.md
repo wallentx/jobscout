@@ -17,11 +17,18 @@ Supported provider names:
 - `cheaperinference`
 - `hopscotch`
 - `trustedrouter`
+- `infron`
 - `ollama`
 
 Hosted providers usually need a provider token. Use an environment variable or
 a command that prints the token. The setup flow does not store literal provider
 tokens in config. Ollama uses a local endpoint by default.
+
+For [Infron](https://infron.ai/docs/frameworks-and-integrations/openai-sdk),
+choose `infron` in setup and set `INFRON_API_KEY`. Keep the full model ID,
+including the vendor prefix. The default is `deepseek/deepseek-v4-flash`.
+Setup reads the public model list without sending a key and shows models
+that advertise text input and output over Chat Completions.
 
 ## What LLMs Can Do
 

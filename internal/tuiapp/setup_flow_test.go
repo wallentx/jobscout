@@ -2,6 +2,7 @@ package tuiapp
 
 import (
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/wallentx/jobscout/internal/config"
@@ -205,10 +206,21 @@ func TestProviderOptionsIncludeTrustedRouter(t *testing.T) {
 	}
 }
 
-func TestProviderOptionsCountIsEight(t *testing.T) {
+func TestInfronSetup(t *testing.T) {
+	s := setupState{appConfig: config.DefaultAppConfig()}
+	if !slices.Contains(config.ProviderOptions(), "infron") || providerLabel("infron") != "Infron" {
+		t.Fatal("missing Infron option")
+	}
+	s.setCurrentSetupProvider("infron")
+	if s.appConfig.LLM.Auth.EnvVar != "INFRON_API_KEY" || s.appConfig.LLM.Model != "deepseek/deepseek-v4-flash" {
+		t.Fatal("setup did not select the Infron credentials and model")
+	}
+}
+
+func TestProviderOptionsCountIsNine(t *testing.T) {
 	options := config.ProviderOptions()
-	if len(options) != 8 {
-		t.Fatalf("config.ProviderOptions() len = %d, want 8 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, ollama)", len(options))
+	if len(options) != 9 {
+		t.Fatalf("config.ProviderOptions() len = %d, want 9 (gemini, openai, anthropic, openrouter, cheaperinference, hopscotch, trustedrouter, infron, ollama)", len(options))
 	}
 }
 

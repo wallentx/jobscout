@@ -215,6 +215,21 @@ func initLLM(ctx context.Context, provider string, providerCfg LLMProviderConfig
 		}
 		model, err := openai.New(opts...)
 		return capLLMMaxTokens(model, provider, providerCfg), err
+	case "infron":
+		apiKey := strings.TrimSpace(os.Getenv("INFRON_API_KEY"))
+		if apiKey == "" {
+			return nil, fmt.Errorf("INFRON_API_KEY environment variable is not set")
+		}
+		if modelName == "" {
+			modelName = defaultModelForProvider("infron")
+		}
+		model, err := openai.New(
+			openai.WithToken(apiKey),
+			openai.WithBaseURL(infronBaseURL(providerCfg)),
+			openai.WithModel(modelName),
+			openai.WithOrganization(""),
+		)
+		return capLLMMaxTokens(model, provider, providerCfg), err
 	case "ollama":
 		opts := []ollama.Option{}
 		if modelName != "" {
@@ -226,7 +241,7 @@ func initLLM(ctx context.Context, provider string, providerCfg LLMProviderConfig
 		model, err := ollama.New(opts...)
 		return capLLMMaxTokens(model, provider, providerCfg), err
 	default:
-		return nil, fmt.Errorf("unsupported LLM provider: %s. Supported providers: openai, anthropic, gemini, openrouter, cheaperinference, hopscotch, trustedrouter, ollama", provider)
+		return nil, fmt.Errorf("unsupported LLM provider: %s. Supported providers: openai, anthropic, gemini, openrouter, cheaperinference, hopscotch, trustedrouter, infron, ollama", provider)
 	}
 }
 

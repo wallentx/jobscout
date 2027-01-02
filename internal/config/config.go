@@ -285,6 +285,14 @@ func defaultLLMProviders() map[string]LLMProviderConfig {
 				EnvVar: "TRUSTEDROUTER_API_KEY",
 			},
 		},
+		"infron": {
+			Model:    defaultModelForProvider("infron"),
+			Endpoint: "https://llm.onerouter.pro/v1",
+			Auth: LLMAuthConfig{
+				Mode:   llmAuthModeEnv,
+				EnvVar: envVarForProvider("infron"),
+			},
+		},
 		"ollama": {
 			Model:    "llama3",
 			Endpoint: "http://localhost:11434",
