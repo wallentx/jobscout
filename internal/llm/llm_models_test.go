@@ -844,7 +844,8 @@ func TestInfronModelDiscovery(t *testing.T) {
 		}
 		_, _ = fmt.Fprint(w, `{"data":[
 			{"id":"z/model","category_type":"LLM","input_modalities":["text","image"],"output_modalities":["text"],"supported_endpoint_types":["openai"]},
-			{"id":"a/model","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["gemini","openai"]},
+			{"id":"a/model","category_type":"LLM","input_modalities":["Image","Text"],"output_modalities":["TEXT"],"supported_endpoint_types":["gemini","openai"]},
+			{"id":"speech","category_type":"LLM","input_modalities":["text"],"output_modalities":["Text-to-Speech"],"supported_endpoint_types":["openai"]},
 			{"id":" z/model ","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["openai"]},
 			{"id":"image","category_type":"LLM","input_modalities":["text"],"output_modalities":["image"],"supported_endpoint_types":["openai"]},
 			{"id":"responses","category_type":"LLM","input_modalities":["text"],"output_modalities":["text"],"supported_endpoint_types":["openai-response"]},

@@ -925,6 +925,8 @@ func infronBaseURL(cfg LLMProviderConfig) string {
 
 // Infron's public catalog includes media models and Responses-only endpoints.
 func fetchInfronModelInfos(ctx context.Context, cfg LLMProviderConfig) ([]llmModelInfo, error) {
+	// The catalog contains both "Text" and "text", including in multimodal lists.
+	isTextModality := func(v string) bool { return strings.EqualFold(strings.TrimSpace(v), "text") }
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, infronBaseURL(cfg)+"/models", nil)
 	if err != nil {
 		return nil, err
@@ -949,7 +951,7 @@ func fetchInfronModelInfos(ctx context.Context, cfg LLMProviderConfig) ([]llmMod
 		if m.Category != "LLM" || m.Deprecated || m.DisplayOnly || !slices.Contains(m.Endpoints, "openai") {
 			continue
 		}
-		if slices.Contains(m.Inputs, "text") && slices.Contains(m.Outputs, "text") {
+		if slices.ContainsFunc(m.Inputs, isTextModality) && slices.ContainsFunc(m.Outputs, isTextModality) {
 			infos = append(infos, llmModelInfo{ID: m.ID})
 		}
 	}
